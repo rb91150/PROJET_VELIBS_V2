@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vélib' - Application Simple</title>
+    <style>
+        /* === STYLES DE BASE === */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            color: #333;
+        }
+
+        /* === EN-TÊTE === */
+        header {
+            background-color: #e74c3c;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        /* === CONTENEUR PRINCIPAL === */
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+
+        /* === SECTION FILTRE === */
+        .filtre-section {
+            background-color: white;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .filtre-section h2 {
+            color: #e74c3c;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .filtre-section input {
+            padding: 8px;
+            width: 250px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+
+        /* === AJOUT : style du compteur de résultats === */
+        .compteur-resultats {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        /* === SECTION DÉTAILS === */
+        .details-section {
+            background-color: white;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .details-section.visible {
+            display: block;
+        }
+
+        .details-section h2 {
+            color: #e74c3c;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .detail-ligne {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .detail-ligne:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            font-weight: bold;
+            color: #666;
+        }
+
+        .detail-valeur {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        /* === SECTION LISTE === */
+        .liste-section {
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .liste-header {
+            background-color: #e74c3c;
+            color: white;
+            padding: 12px 15px;
+            font-weight: bold;
+            display: grid;
+            grid-template-columns: 80px 1fr 80px 80px;
+            gap: 15px;
+        }
+
+        .station-row {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            display: grid;
+            grid-template-columns: 80px 1fr 80px 80px;
+            gap: 15px;
+            transition: background-color 0.2s;
+        }
+
+        .station-row:hover {
+            background-color: #fff5f5;
+        }
+
+        .station-row.selected {
+            background-color: #ffe8e8;
+            border-left: 4px solid #e74c3c;
+            padding-left: 11px;
+        }
+
+        .station-numero {
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .station-nom {
+            font-weight: bold;
+        }
+
+        .badge-oui {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .badge-non {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* === MESSAGES === */
+        .message-chargement {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+
+        .message-erreur {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 3px;
+            margin-bottom: 20px;
+        }
+
+        .message-aucun {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- EN-TÊTE -->
+    <header>
+        <h1>🚴 Vélib' - Stations</h1>
+        <p>Trouvez une station Vélib' à Paris</p>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <div class="container">
+
+        <!-- SECTION FILTRE (FACILE À SUPPRIMER) -->
+        <div class="filtre-section">
+            <h2>🔍 Rechercher une station</h2>
+            <!-- MODIFIÉ : on a ajouté "ou l'emplacement" dans le placeholder pour guider l'utilisateur -->
+            <input 
+                type="text" 
+                id="champRecherche" 
+                placeholder="Tapez le nom, le numéro ou l'emplacement (ex: Paris 11)..."
+            >
+            <!-- AJOUT : compteur qui affiche combien de stations correspondent à la recherche -->
+            <div class="compteur-resultats" id="compteurResultats"></div>
+        </div>
+
+        <!-- SECTION DÉTAILS (CACHE PAR DÉFAUT) -->
+        <div class="details-section" id="sectionDetails">
+            <h2>📍 Détails de la station</h2>
+            <div id="contenuDetails"></div>
+        </div>
+
+        <!-- SECTION LISTE -->
+        <div class="liste-section">
+            <!-- En-tête du tableau -->
+            <div class="liste-header">
+                <div>Numéro</div>
+                <div>Nom</div>
+                <div>Statut</div>
+                <div>CB</div>
+            </div>
+
+            <!-- Liste des stations -->
+            <div id="listeStations">
+                <div class="message-chargement">
+                    ⏳ Chargement des stations...
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- SCRIPT JAVASCRIPT -->
+    <script>
+
+        // === VARIABLES ===
+        let toutesLesStations = [];
+        let stationsAffichees = [];
+        let stationSelectionnee = null;
+
+        // === FONCTION PRINCIPALE : AU DÉMARRAGE ===
+        document.addEventListener('DOMContentLoaded', function() {
+            chargerLesStations();
+        });
+
+        // === CHARGER LES STATIONS DEPUIS L'API ===
+        async function chargerLesStations() {
+            try {
+                // URL de l'API Paris Vélib (nouvelle version)
+                const url = 'https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/velib-disponibilite-en-temps-reel/records?limit=100';
+
+                // Récupérer les données
+                const response = await fetch(url);
+                const donnees = await response.json();
+
+                // Transformer les données en format simple
+                toutesLesStations = donnees.results.map(function(station) {
+                    return {
+                        numero: station.stationcode || '',
+                        nom: station.name || 'Sans nom',
+                        statut: station.is_installed ? 'OUI' : 'NON',
+                        capacite: station.capacity || 0,
+                        velosDispo: station.numbikesavailable || 0,
+                        bornesDispo: station.numdocksavailable || 0,
+                        cb: station.payment_methods ? 'OUI' : 'NON',
+
+                        // === SÉCURISÉ : on utilise String() pour éviter les erreurs si la valeur est null ou undefined ===
+                        // Si le champ est vide/null, on met une chaîne vide '' au lieu de 'Inconnu'
+                        // car 'Inconnu' polluait les résultats de recherche (taper "in" trouvait "Inconnu")
+                        emplacement: String(station.nom_arrondissement_communes || '')
+                    };
+                });
+
+                // === AJOUT : log pour le développeur (visible dans la console F12) ===
+                console.log('Nombre de stations chargées :', toutesLesStations.length);
+
+                // Afficher les stations
+                stationsAffichees = toutesLesStations;
+                afficherLesStations(stationsAffichees);
+
+                // === AJOUT : afficher le compteur au chargement initial ===
+                mettreAJourCompteur(toutesLesStations.length, toutesLesStations.length);
+
+                // Configurer le filtre APRÈS avoir chargé les données
+                configurerLeFiltre();
+
+            } catch (erreur) {
+                // Afficher un message d'erreur
+                document.getElementById('listeStations').innerHTML = 
+                    '<div class="message-erreur">❌ Erreur : impossible de charger les stations</div>';
+                console.error('Erreur API:', erreur);
+            }
+        }
+
+        // === AFFICHER LES STATIONS ===
+        function afficherLesStations(stations) {
+            const conteneur = document.getElementById('listeStations');
+
+            // Si pas de station, afficher un message
+            if (stations.length === 0) {
+                conteneur.innerHTML = '<div class="message-aucun">Aucune station ne correspond</div>';
+                return;
+            }
+
+            // Vider le conteneur
+            conteneur.innerHTML = '';
+
+            // Ajouter chaque station
+            stations.forEach(function(station) {
+                // Créer une ligne
+                const ligne = document.createElement('div');
+                ligne.className = 'station-row';
+
+                // Si cette station est sélectionnée, ajouter la classe selected
+                if (stationSelectionnee && stationSelectionnee.numero === station.numero) {
+                    ligne.classList.add('selected');
+                }
+
+                // Remplir la ligne avec les données
+                ligne.innerHTML = `
+                    <div class="station-numero">${station.numero}</div>
+                    <div class="station-nom">${station.nom}</div>
+                    <div class="badge-${station.statut === 'OUI' ? 'oui' : 'non'}">${station.statut}</div>
+                    <div class="badge-${station.cb === 'OUI' ? 'oui' : 'non'}">${station.cb}</div>
+                `;
+
+                // Évenement : cliquer sur une ligne
+                ligne.addEventListener('click', function() {
+                    stationSelectionnee = station;
+                    afficherLesDetails(station);
+                    afficherLesStations(stationsAffichees);
+                });
+
+                // Ajouter la ligne au conteneur
+                conteneur.appendChild(ligne);
+            });
+        }
+
+        // === AFFICHER LES DÉTAILS D'UNE STATION ===
+        function afficherLesDetails(station) {
+            const sectionDetails = document.getElementById('sectionDetails');
+            const contenuDetails = document.getElementById('contenuDetails');
+
+            // Remplir les détails
+            contenuDetails.innerHTML = `
+                <div class="detail-ligne">
+                    <span class="detail-label">Numéro</span>
+                    <span class="detail-valeur">${station.numero}</span>
+                </div>
+                <div class="detail-ligne">
+                    <span class="detail-label">Nom</span>
+                    <span class="detail-valeur">${station.nom}</span>
+                </div>
+                <div class="detail-ligne">
+                    <span class="detail-label">Capacité</span>
+                    <span class="detail-valeur">${station.capacite} places</span>
+                </div>
+                <div class="detail-ligne">
+                    <span class="detail-label">Vélos disponibles</span>
+                    <span class="detail-valeur">${station.velosDispo}</span>
+                </div>
+                <div class="detail-ligne">
+                    <span class="detail-label">Bornes libres</span>
+                    <span class="detail-valeur">${station.bornesDispo}</span>
+                </div>
+                <div class="detail-ligne">
+                    <span class="detail-label">Statut</span>
+                    <span class="detail-valeur">${station.statut === 'OUI' ? 'Ouverte' : 'Fermée'}</span>
+                </div>
+                <!-- AJOUT : on affiche l'emplacement dans les détails -->
+                <div class="detail-ligne">
+                    <span class="detail-label">Emplacement</span>
+                    <span class="detail-valeur">${station.emplacement}</span>
+                </div>
+            `;
+
+            // Afficher la section détails
+            sectionDetails.classList.add('visible');
+        }
+
+        // === CONFIGURER LE FILTRE (RECHERCHE) ===
+        function configurerLeFiltre() {
+            const champ = document.getElementById('champRecherche');
+
+            // Événement : taper dans le champ
+            champ.addEventListener('keyup', function() {
+                const texteRecherche = champ.value.toLowerCase().trim();
+
+                // === AJOUT : console.log pour débuguer (ouvre la console avec F12) ===
+                // Permet de voir exactement ce que l'utilisateur tape
+                console.log('Recherche :', texteRecherche);
+
+                // === SÉCURITÉ : si le champ est vide, on affiche tout (pas besoin de filtrer) ===
+                if (texteRecherche === '') {
+                    stationsAffichees = toutesLesStations;
+                    afficherLesStations(stationsAffichees);
+                    mettreAJourCompteur(toutesLesStations.length, toutesLesStations.length);
+                    return;
+                }
+
+                // Filtrer les stations
+                stationsAffichees = toutesLesStations.filter(function(station) {
+                    // === SÉCURISÉ : on utilise String() pour éviter les erreurs si un champ est null ===
+                    // String() transforme n'importe quoi en texte, même null ou undefined
+                    const numero = String(station.numero).toLowerCase();
+                    const nom = String(station.nom).toLowerCase();
+                    const emplacement = String(station.emplacement).toLowerCase();
+
+                    // Vérifie si le nom, le numéro ou l'emplacement contient le texte recherché
+                    return nom.includes(texteRecherche) ||
+                           numero.includes(texteRecherche) ||
+                           emplacement.includes(texteRecherche);
+                });
+
+                // === AJOUT : log du nombre de résultats pour le debug ===
+                console.log('Résultats trouvés :', stationsAffichees.length);
+
+                // Afficher les stations filtrées
+                afficherLesStations(stationsAffichees);
+
+                // === AJOUT : mettre à jour le compteur visible par l'utilisateur ===
+                mettreAJourCompteur(stationsAffichees.length, toutesLesStations.length);
+            });
+        }
+
+        // === AJOUT : fonction pour afficher le compteur de résultats ===
+        // Cette fonction met à jour le texte sous le champ de recherche
+        // Elle prend 2 paramètres : le nombre filtré et le nombre total
+        function mettreAJourCompteur(nombreFiltre, nombreTotal) {
+            const compteur = document.getElementById('compteurResultats');
+
+            if (nombreFiltre === nombreTotal) {
+                // Pas de filtre actif : on affiche le total
+                compteur.textContent = nombreTotal + ' stations chargées';
+            } else {
+                // Filtre actif : on affiche "X sur Y"
+                compteur.textContent = nombreFiltre + ' station(s) trouvée(s) sur ' + nombreTotal;
+            }
+        }
+
+    </script>
+
+</body>
+</html>
